@@ -111,6 +111,8 @@ Run `tests/navigation.py` with the same Python environment to verify scroll dest
 
 `tests/usability.py` verifies pending controls, unapplied edits, inline validation, grouped notes, service switching, and mobile column visibility. `tests/history.py` verifies service/date URLs, refresh, shared views, browser history, and invalid-link recovery.
 
+`tests/mobile-filters.py` checks native date-control bounds, nonoverlapping filter rows, touch targets, and Apply/Reset at five mobile widths in Chromium and WebKit. Install WebKit with `python -m playwright install webkit` in the same test environment before running it.
+
 ## Coding agent use
 
 Codex implemented the Next.js page, API, validation, and tests, then exercised the running dashboard and API. Verification led to clearer coverage explanations, improved mobile layout, and a regression test for floating-point rounding at the comparison threshold.
