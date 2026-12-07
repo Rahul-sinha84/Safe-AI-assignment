@@ -103,3 +103,13 @@ test("supplied export has traceable duplicate, conflict, and optional metric ano
   );
   assert.equal(data.rows.filter((r) => r.date === "2026-10-19").length, 6);
 });
+
+
+test("invalid date values remain reportable without reaching date formatters", () => {
+  for (const date of ["unparseable", "2026-02-30", { value: "bad" }]) {
+    const result = prepareData([observation({ date })]);
+    assert.equal(result.rows.length, 0);
+    assert.equal(result.issues[0].date, null);
+    assert.deepEqual(result.issues[0].records, [1]);
+  }
+});
