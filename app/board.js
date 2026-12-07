@@ -38,7 +38,9 @@ function DailyChart({ daily, service, sectionRef, pending, showAll }) {
     >
       <div className="section-heading">
         <div>
-          <h2 id="trend-title">Daily error rate</h2>
+          <h2 id="trend-title" tabIndex={-1}>
+            Daily error rate
+          </h2>
           <p>
             {service || "All services"} · Failed requests as a share of traffic
           </p>
@@ -179,7 +181,11 @@ function DailyChart({ daily, service, sectionRef, pending, showAll }) {
 
 function DataNotes({ data }) {
   return (
-    <details className="panel data-notes">
+    <details
+      className="panel data-notes result-target"
+      id="data-notes"
+      tabIndex={-1}
+    >
       <summary>
         Data notes{" "}
         <span>
@@ -389,13 +395,52 @@ export default function Board({ initial }) {
       <header className="topbar">
         <a className="brand" href="/" aria-label="Service operations overview">
           <span className="brand-mark" aria-hidden="true">
-            s
+            <i />
+            <i />
+            <i />
+            <i />
           </span>
           <span>Service operations</span>
         </a>
-        <span className="snapshot">
-          Snapshot through <b>{fullDate(data.meta.max)}</b>
-        </span>
+        <nav className="section-nav" aria-label="Dashboard sections">
+          {[
+            { label: "Overview", id: "overview", symbol: "▦" },
+            { label: "Daily trend", id: "trend-title", symbol: "⌁" },
+            { label: "Services", id: "services-title", symbol: "≡" },
+            { label: "Data notes", id: "data-notes", symbol: "◌" },
+          ].map((item) => (
+            <a
+              key={item.id}
+              href={`#${item.id}`}
+              onClick={(event) => {
+                if (
+                  event.metaKey ||
+                  event.ctrlKey ||
+                  event.shiftKey ||
+                  event.altKey
+                )
+                  return;
+                event.preventDefault();
+                const target = document.getElementById(item.id);
+                if (item.id === "data-notes") target.open = true;
+                target?.focus({ preventScroll: true });
+                scrollToResult(target);
+              }}
+            >
+              <span aria-hidden="true">{item.symbol}</span>
+              {item.label}
+            </a>
+          ))}
+        </nav>
+        <div className="sidebar-context">
+          <span>
+            {data.meta.services.length} service
+            {data.meta.services.length === 1 ? "" : "s"} in this snapshot
+          </span>
+          <span className="snapshot">
+            Snapshot through <b>{fullDate(data.meta.max)}</b>
+          </span>
+        </div>
       </header>
       <main id="main">
         <div className="page-heading">
@@ -535,6 +580,7 @@ export default function Board({ initial }) {
         ) : null}
         <div
           className="view-status result-target"
+          id="overview"
           role="status"
           ref={overviewRef}
           tabIndex={-1}
@@ -596,7 +642,9 @@ export default function Board({ initial }) {
           >
             <div className="section-heading">
               <div>
-                <h2 id="services-title">Service breakdown</h2>
+                <h2 id="services-title" tabIndex={-1}>
+                  Service breakdown
+                </h2>
                 <p>{sortDescription}</p>
               </div>
               <div className="table-tools">
@@ -684,7 +732,10 @@ export default function Board({ initial }) {
                             )
                           }
                         >
-                          {row.service}
+                          <span className="service-avatar" aria-hidden="true">
+                            {row.service.slice(0, 1).toUpperCase()}
+                          </span>
+                          <span className="service-name">{row.service}</span>
                           <span aria-hidden="true">↗</span>
                         </button>
                       </th>

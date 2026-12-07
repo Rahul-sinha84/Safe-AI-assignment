@@ -38,6 +38,8 @@ Data notes group unavailable observations by service and period. History outside
 
 Quick ranges select the latest 7 days, latest 14 days, or full snapshot, using the file's date bounds. The service table can be sorted by error-rate increase, failed requests, or error rate. Sorting affects the table while the morning finding continues to use its documented comparison rule.
 
+On desktop, the navigation rail jumps directly to the overview, daily trend, services, or data notes. The opening finding shows the previous and selected error rates beside the period totals. Smaller screens use a stacked layout with the same controls.
+
 ![Morning overview](docs/dashboard-desktop.png)
 
 ## What the numbers mean

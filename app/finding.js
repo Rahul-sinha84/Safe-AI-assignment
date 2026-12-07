@@ -22,7 +22,7 @@ export default function Finding({ data, inspect, pending }) {
     >
       <div className="finding-body">
         <span className="finding-symbol" aria-hidden="true">
-          {finding ? "↗" : "—"}
+          {finding ? "!" : "—"}
         </span>
         <div className="finding-copy">
           <h2 id="finding-title">
@@ -36,14 +36,22 @@ export default function Finding({ data, inspect, pending }) {
           </h2>
           {finding ? (
             <>
-              <p>
-                Error rate rose from{" "}
-                <b>{percent(finding.baseline.errorRate)}</b> to{" "}
-                <b>{percent(finding.errorRate)}</b>
+              <div className="finding-shift" aria-label="Error rate comparison">
+                <div>
+                  <span>Previous error rate</span>
+                  <strong>{percent(finding.baseline.errorRate)}</strong>
+                </div>
+                <span className="shift-arrow" aria-hidden="true">
+                  →
+                </span>
+                <div>
+                  <span>Selected error rate</span>
+                  <strong>{percent(finding.errorRate)}</strong>
+                </div>
                 <span className="change-chip">
                   {changeLabel(finding.change)}
                 </span>
-              </p>
+              </div>
               <p>
                 {number(finding.errors)} failed requests ·{" "}
                 {finding.shareOfFleetErrors.toFixed(1)}% of{" "}
