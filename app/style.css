@@ -119,3 +119,28 @@ strong, td, .chart-reading { font-variant-numeric: tabular-nums; }
   .metrics h2 { font-size: 12px; } .metrics p { font-size: 11px; }
   .service-link { min-width: 145px; }
 }
+.finding { border: 1px solid #e8d5ac; border-radius: 10px; background: #fffaf0; overflow: hidden; }
+.finding-body { display: flex; align-items: start; gap: 16px; padding: 23px 26px; }
+.finding-symbol { color: var(--amber); border: 1px solid #e5c78f; border-radius: 7px; font-size: 20px; width: 34px; height: 34px; flex-shrink: 0; display: grid; place-items: center; background: #fff4db; }
+.finding-copy { flex: 1; min-width: 0; }
+.finding h2 { font-size: 20px; margin-bottom: 9px; overflow-wrap: anywhere; }
+.finding p { font-size: 13px; margin-top: 5px; color: #6e5734; }
+.finding .comparison-dates { font-size: 11px; margin-top: 11px; color: #806e51; }
+.change-chip { display: inline-block; margin-left: 10px; border-radius: 4px; background: #fae8c0; color: #80500d; font-size: 11px; font-weight: 600; padding: 2px 6px; }
+.inspect-button { background: white; border-color: #d3b77c; margin-top: 5px; display: flex; align-items: center; gap: 18px; white-space: nowrap; }
+.inspect-button:hover { background: #fff1d0; }
+.finding-rule { border-top: 1px solid #eee1c7; padding: 9px 26px; font-size: 11px; color: #6e5734; }
+.finding-rule p { font-size: 12px; max-width: 95ch; padding: 5px 0; }
+.neutral-finding { background: #f3f8fa; border-color: #d9e6ec; }
+.neutral-finding p, .neutral-finding .comparison-dates, .neutral-finding .finding-rule { color: var(--muted); }
+.neutral-finding .finding-symbol { background: white; border-color: var(--line); color: var(--muted); }
+.neutral-finding .finding-rule { border-color: var(--line); }
+.comparison-reason { display: block; font-size: 10px; color: var(--muted); margin-top: 3px; font-weight: 400; }
+@media(max-width: 700px) {
+  .finding-body { padding: 20px 18px; flex-wrap: wrap; gap: 10px; }
+  .finding-copy { flex-basis: calc(100% - 44px); }
+  .finding h2 { font-size: 18px; }
+  .inspect-button { margin-left: 44px; }
+  .finding-rule { padding: 10px 18px; }
+  .change-chip { margin: 5px 0 0 0; display: table; }
+}

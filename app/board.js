@@ -1,5 +1,6 @@
 'use client';
 
+import Finding from './finding';
 import { useEffect, useRef, useState } from 'react';
 import { dateLabel, fullDate, number, percent, changeLabel } from '../lib/format.mjs';
 
@@ -40,10 +41,11 @@ function DailyChart({ daily }) {
 }
 
 function DataNotes({ data }) {
-  return <details className="panel data-notes"><summary>Data notes <span>{data.quality.length ? `${data.quality.length} recorded issues in this view` : 'No recorded issues in this view'}</span></summary>
+  return <details className="panel data-notes"><summary>Data notes <span>{data.quality.length ? `${data.quality.length} recorded issues including the comparison` : 'No recorded issues in these periods'}</span></summary>
     <div className="notes-content"><p>Daily reporting is assumed for every service and region found in this export. Coverage measures usable observations. A new export may need a reporting schedule to distinguish missing readings from service launches.</p>
       <p>Identical observations count once. Conflicting readings are excluded. Valid traffic remains usable when latency or cost is unavailable. Error rate uses total errors divided by total requests.</p>
       {data.allServices.flatMap(row => row.missing.map(missing => <p className="note" key={`${row.service}/${missing.date}/${missing.region}`}><b>{row.service}</b> · {fullDate(missing.date)} · {missing.region} · No usable observation</p>))}
+      {data.allServices.flatMap(row => row.baselineMissing.map(missing => <p className="note" key={`baseline/${row.service}/${missing.date}/${missing.region}`}><b>{row.service}</b> · {fullDate(missing.date)} · {missing.region} · No usable baseline observation</p>))}
       {data.quality.map((issue, index) => <div className="note" key={index}><b>{issue.service || 'Unknown service'}</b> · {issue.date ? fullDate(issue.date) : 'Undated record'}<p>{issue.message} Source record{issue.records.length === 1 ? '' : 's'} {issue.records.join(', ')}.</p></div>)}
     </div></details>;
 }
@@ -105,6 +107,7 @@ export default function Board({ initial }) {
       <div className="view-status" role="status">{pending ? 'Loading the selected view…' : `${scope} · ${dateLabel(data.filters.from)} – ${dateLabel(data.filters.to)}`}</div>
       <div aria-busy={pending} className={pending ? 'dashboard-content updating' : 'dashboard-content'}>
         {!coverage.complete && coverage.expected > 0 ? <div className="coverage-warning"><b>Partial data</b><span>{coverage.observed} of {coverage.expected} service-region observations are usable. Totals include the available readings. Open Data notes for missing dates.</span></div> : null}
+        <Finding data={data} pending={pending} inspect={service => apply({ ...data.filters, service })} />
         <section className="metrics" aria-label="Selected period metrics">
           <article><h2>{coverage.complete ? 'Requests' : 'Observed requests'}</h2><strong>{number(coverage.requests)}</strong><p>Traffic handled in this period</p></article>
           <article><h2>{coverage.complete ? 'Errors' : 'Observed errors'}</h2><strong>{number(coverage.errors)}</strong><p>Requests that failed</p></article>
@@ -117,7 +120,7 @@ export default function Board({ initial }) {
           <div className="table-scroll"><table><caption className="sr-only">Service metrics for the active dates. Changes compare with the preceding equal-length period.</caption>
             <thead><tr><th scope="col">Service</th><th scope="col">Requests</th><th scope="col">Errors</th><th scope="col">Error rate</th><th scope="col">Change <abbr title="Percentage points">pp</abbr></th><th scope="col">Coverage</th></tr></thead>
             <tbody>{visible.map(row => <tr key={row.service}><th scope="row"><button className="service-link" disabled={pending} type="button" onClick={() => apply({ ...data.filters, service: row.service })}>{row.service}<span aria-hidden="true">↗</span></button></th>
-              <td>{number(row.requests)}</td><td>{number(row.errors)}</td><td className="rate-value">{percent(row.errorRate)}</td><td className={row.change !== null && row.change >= 0.5 ? 'warning-text' : ''}>{changeLabel(row.change)}</td><td><span className={row.complete ? 'coverage-full' : 'coverage-partial'}>{row.observed}/{row.expected}</span></td></tr>)}</tbody>
+              <td>{row.observed ? number(row.requests) : 'Unavailable'}</td><td>{row.observed ? number(row.errors) : 'Unavailable'}</td><td className="rate-value">{percent(row.errorRate)}</td><td className={row.change !== null && row.change >= 0.5 ? 'warning-text' : ''}>{changeLabel(row.change)}{row.change === null ? <small className="comparison-reason">{row.baseline.complete && row.complete ? 'Needs traffic in both periods' : `Coverage ${row.observed}/${row.expected}, prior ${row.baseline.observed}/${row.baseline.expected}`}</small> : null}</td><td><span className={row.complete ? 'coverage-full' : 'coverage-partial'}>{row.observed}/{row.expected}</span></td></tr>)}</tbody>
           </table></div>
           {!visible.length ? <p className="empty" role="status">{data.meta.services.length ? 'No services match your search. Try a different name.' : 'No usable services found. Check the source file.'}</p> : null}
           <p className="table-note">Change compares {dateLabel(data.filters.from)}–{dateLabel(data.filters.to)} with {dateLabel(data.comparison.from)}–{dateLabel(data.comparison.to)}. Incomplete or zero-traffic comparisons are unavailable.</p>
