@@ -30,6 +30,12 @@ npm run serve
 
 After successful updates, Apply and Reset move to the refreshed overview. Inspect and service-table selections move to the selected service’s daily chart. Selecting a chart day brings its exact counts into view. Navigation respects reduced-motion preferences, and failed requests retain their intended destination when retried.
 
+Applied service and date filters are saved in the page URL. Refresh, shared links, and browser Back/Forward restore the selected view. Edited controls show an unapplied-change indicator and are disabled while a request is loading. Date-order errors point to the end-date field. All services actions beside the chart and table clear the selected service while keeping the dates.
+
+Data notes group unavailable observations by service and period. History outside the supplied snapshot is explained once. On mobile, the table puts errors and error rate before requests, keeps service names visible during horizontal scrolling, and indicates that more columns are available.
+
+Quick ranges select the latest 7 days, latest 14 days, or full snapshot, using the file's date bounds. The service table can be sorted by error-rate increase, failed requests, or error rate. Sorting affects the table while the morning finding continues to use its documented comparison rule.
+
 ![Morning overview](docs/dashboard-desktop.png)
 
 ## What the numbers mean
@@ -98,6 +104,8 @@ python3 -m venv /tmp/service-browser
 Set `BASE_URL` to target a different running server. Unit/API tests and browser checks passed during development. The production build and the same browser journey were also checked.
 
 Run `tests/navigation.py` with the same Python environment to verify scroll destinations, keyboard focus, reduced motion, and retry behavior on desktop and mobile.
+
+`tests/usability.py` verifies pending controls, unapplied edits, inline validation, grouped notes, service switching, and mobile column visibility. `tests/history.py` verifies service/date URLs, refresh, shared views, browser history, and invalid-link recovery.
 
 ## Coding agent use
 

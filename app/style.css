@@ -844,3 +844,146 @@ td,
     display: table;
   }
 }
+.date-error,
+.unapplied {
+  flex-basis: 100%;
+  font-size: 12px;
+  margin: 0;
+}
+.date-error {
+  color: #9b3320;
+}
+.unapplied {
+  color: var(--amber);
+}
+input[aria-invalid="true"] {
+  border-color: #9b3320;
+}
+input:disabled,
+select:disabled {
+  background: #f1f4f6;
+  color: var(--muted);
+  cursor: wait;
+}
+.history-note {
+  background: #eef5f8;
+  border-radius: 6px;
+  padding: 12px;
+}
+.missing-group {
+  padding: 10px 0;
+  border-top: 1px solid var(--line);
+}
+.missing-group ul {
+  margin: 10px 0 0;
+  padding-left: 20px;
+}
+.chart-actions {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  flex-wrap: wrap;
+  justify-content: end;
+}
+.back-to-all {
+  font-size: 12px;
+  padding: 7px 11px;
+}
+.table-scope {
+  padding: 0 26px 16px;
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  color: var(--muted);
+  font-size: 12px;
+}
+.table-scope button {
+  font-size: 12px;
+  padding: 6px 10px;
+}
+.mobile-table-hint {
+  display: none;
+}
+@media (max-width: 700px) {
+  .chart-actions {
+    gap: 10px;
+  }
+  .chart-actions .legend {
+    display: none;
+  }
+  .table-scope {
+    padding-left: 18px;
+    flex-wrap: wrap;
+  }
+  .mobile-table-hint {
+    display: block;
+    color: var(--muted);
+    font-size: 11px;
+    padding: 0 18px 12px;
+  }
+  .service-panel th,
+  .service-panel td {
+    padding-left: 14px;
+    padding-right: 14px;
+  }
+  .service-panel th:first-child {
+    position: sticky;
+    left: 0;
+    background: white;
+    z-index: 1;
+    padding-left: 18px;
+  }
+  .service-panel thead th:first-child {
+    background: #f8fafb;
+    z-index: 2;
+  }
+  .service-panel .service-link {
+    min-width: 102px;
+    gap: 8px;
+  }
+}
+.range-presets {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  flex-basis: 100%;
+  border-top: 1px solid var(--line);
+  padding-top: 12px;
+  margin-top: 4px;
+}
+.range-presets span {
+  font-size: 11px;
+  color: var(--muted);
+  margin-right: 4px;
+}
+.range-presets button {
+  font-size: 11px;
+  padding: 5px 10px;
+}
+.table-tools {
+  display: flex;
+  align-items: end;
+  gap: 12px;
+}
+.table-tools select {
+  height: 36px;
+  font-size: 12px;
+}
+@media (max-width: 700px) {
+  .table-tools {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 12px;
+    margin-top: 16px;
+  }
+  .table-tools .search {
+    margin-top: 0;
+  }
+  .range-presets {
+    gap: 6px;
+  }
+  .range-presets span {
+    flex-basis: 100%;
+  }
+}

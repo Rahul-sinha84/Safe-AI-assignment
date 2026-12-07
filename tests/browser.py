@@ -48,7 +48,7 @@ with sync_playwright() as p:
     page.get_by_role('button', name='Apply filters').click()
     expect(page.get_by_text('Partial data', exact=True)).to_be_visible()
     expect(page.get_by_text('6 of 8 service-region observations', exact=False)).to_be_visible()
-    page.locator('.data-notes summary').click()
+    page.locator('.data-notes > summary').click()
     expect(page.get_by_text('Different readings share an observation identity.', exact=False)).to_be_visible()
     page.get_by_role('button', name='Reset filters').click()
     expect(page.get_by_text('10,454,127', exact=True)).to_be_visible()

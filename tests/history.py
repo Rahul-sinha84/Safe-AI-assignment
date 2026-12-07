@@ -1,0 +1,43 @@
+"""Verify service/date links, refresh, history restoration, and invalid links."""
+import os
+from playwright.sync_api import sync_playwright, expect
+BASE=os.environ.get('BASE_URL','http://localhost:3000')
+with sync_playwright() as p:
+    browser=p.chromium.launch(headless=True)
+    page=browser.new_page(reduced_motion='reduce')
+    page.goto(BASE);page.wait_for_load_state('networkidle')
+    service=page.get_by_role('combobox',name='Service',exact=True)
+    page.get_by_role('button',name='Inspect search',exact=True).click()
+    expect(service).to_have_value('search')
+    expect(page).to_have_url(BASE+'/?service=search&from=2026-10-24&to=2026-10-30')
+    link=page.url
+    page.reload();page.wait_for_load_state('networkidle')
+    expect(service).to_have_value('search')
+    expect(page.locator('.metrics')).to_contain_text('42,156')
+    copied=browser.new_page()
+    copied.goto(link);copied.wait_for_load_state('networkidle')
+    expect(copied.get_by_role('combobox',name='Service',exact=True)).to_have_value('search')
+    expect(copied.locator('.metrics')).to_contain_text('2.70%')
+    copied.close()
+    service.select_option('reports')
+    page.get_by_label('From',exact=True).fill('2026-10-20')
+    page.get_by_role('button',name='Apply filters').click()
+    expect(page.get_by_role('button',name='Apply filters')).to_be_enabled()
+    expect(page.locator('.view-status')).to_contain_text('reports')
+    assert 'from=2026-10-20' in page.url
+    page.go_back()
+    expect(service).to_have_value('search')
+    expect(page.get_by_label('From',exact=True)).to_have_value('2026-10-24')
+    page.go_forward()
+    expect(service).to_have_value('reports')
+    expect(page.get_by_label('From',exact=True)).to_have_value('2026-10-20')
+    page.get_by_role('button',name='Reset filters').click()
+    expect(service).to_have_value('')
+    expect(page.get_by_label('From',exact=True)).to_have_value('2026-10-24')
+    for query in ['from=bad','service=unknown','from=2026-10-01&from=2026-10-02','from=2026-10-30&to=2026-10-01']:
+        page.goto(BASE+'/?'+query)
+        expect(page.get_by_role('heading',name='Invalid dashboard filters')).to_be_visible()
+        page.get_by_role('link',name='Open morning overview').click()
+        expect(page.get_by_role('heading',name='Morning review',exact=True)).to_be_visible()
+    print('PASS: service/date URLs, refresh, copied links, Back/Forward, reset, invalid-link recovery')
+    browser.close()

@@ -2,6 +2,7 @@
 
 import Finding from "./finding";
 import { useEffect, useRef, useState } from "react";
+import { DAY, toDate, toTime } from "../lib/data.mjs";
 import {
   dateLabel,
   fullDate,
@@ -19,7 +20,7 @@ function scrollToResult(element, block = "start") {
   });
 }
 
-function DailyChart({ daily, service, sectionRef }) {
+function DailyChart({ daily, service, sectionRef, pending, showAll }) {
   const [active, setActive] = useState(null);
   const readingRef = useRef(null);
   const selected = daily.find((day) => day.date === active) ?? daily.at(-1);
@@ -42,9 +43,21 @@ function DailyChart({ daily, service, sectionRef }) {
             {service || "All services"} · Failed requests as a share of traffic
           </p>
         </div>
-        <span className="legend">
-          <i aria-hidden="true" /> Error rate
-        </span>
+        <div className="chart-actions">
+          {service ? (
+            <button
+              type="button"
+              className="back-to-all"
+              disabled={pending}
+              onClick={showAll}
+            >
+              All services
+            </button>
+          ) : null}
+          <span className="legend">
+            <i aria-hidden="true" /> Error rate
+          </span>
+        </div>
       </div>
       {daily.length ? (
         <>
@@ -187,27 +200,40 @@ function DataNotes({ data }) {
           Valid traffic remains usable when latency or cost is unavailable.
           Error rate uses total errors divided by total requests.
         </p>
+        {data.comparison.historyDays < data.comparison.days ? (
+          <p className="history-note">
+            {data.comparison.historyDays === 0
+              ? "The previous period is outside this snapshot."
+              : "Part of the previous period is outside this snapshot."}{" "}
+            History before {fullDate(data.meta.min)} was not supplied, so this
+            period cannot be fully compared.
+          </p>
+        ) : null}
         {data.allServices.flatMap((row) =>
-          row.missing.map((missing) => (
-            <p
-              className="note"
-              key={`${row.service}/${missing.date}/${missing.region}`}
-            >
-              <b>{row.service}</b> · {fullDate(missing.date)} · {missing.region}{" "}
-              · No usable observation
-            </p>
-          )),
-        )}
-        {data.allServices.flatMap((row) =>
-          row.baselineMissing.map((missing) => (
-            <p
-              className="note"
-              key={`baseline/${row.service}/${missing.date}/${missing.region}`}
-            >
-              <b>{row.service}</b> · {fullDate(missing.date)} · {missing.region}{" "}
-              · No usable baseline observation
-            </p>
-          )),
+          [
+            { key: "missing", label: "selected period" },
+            { key: "baselineMissing", label: "previous period" },
+          ]
+            .filter((period) => row[period.key].length)
+            .map((period) => (
+              <details
+                className="missing-group"
+                key={`${row.service}/${period.key}`}
+              >
+                <summary>
+                  {row.service} · {row[period.key].length} unavailable
+                  observation{row[period.key].length === 1 ? "" : "s"} in the{" "}
+                  {period.label}
+                </summary>
+                <ul>
+                  {row[period.key].map((missing) => (
+                    <li key={`${missing.date}/${missing.region}`}>
+                      {fullDate(missing.date)} · {missing.region}
+                    </li>
+                  ))}
+                </ul>
+              </details>
+            )),
         )}
         {data.quality.map((issue, index) => (
           <div className="note" key={index}>
@@ -229,18 +255,36 @@ export default function Board({ initial }) {
   const [data, setData] = useState(initial);
   const [draft, setDraft] = useState(initial.filters);
   const [query, setQuery] = useState("");
+  const [sort, setSort] = useState("change");
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
+  const [dateError, setDateError] = useState("");
+  const endDateRef = useRef(null);
   const controller = useRef(null);
   const errorBox = useRef(null);
   const overviewRef = useRef(null);
   const chartRef = useRef(null);
+  const servicesRef = useRef(null);
   const destinationRef = useRef(null);
   const retryRef = useRef({
     filters: initial.filters,
     destination: "overview",
+    historyMode: "push",
   });
   useEffect(() => () => controller.current?.abort(), []);
+
+  useEffect(() => {
+    function restoreView() {
+      const params = new URLSearchParams(window.location.search);
+      const filters = {};
+      for (const key of ["service", "from", "to"]) {
+        if (params.has(key)) filters[key] = params.get(key);
+      }
+      apply(filters, "overview", "restore");
+    }
+    window.addEventListener("popstate", restoreView);
+    return () => window.removeEventListener("popstate", restoreView);
+  }, []);
 
   // Wait for React to commit the new results before moving focus and scrolling.
   useEffect(() => {
@@ -248,19 +292,31 @@ export default function Board({ initial }) {
     const target =
       destinationRef.current === "chart"
         ? chartRef.current
-        : overviewRef.current;
+        : destinationRef.current === "services"
+          ? servicesRef.current
+          : overviewRef.current;
     destinationRef.current = null;
     target?.focus({ preventScroll: true });
     scrollToResult(target);
   }, [data]);
 
-  async function apply(filters, destination = "overview") {
+  async function apply(
+    filters,
+    destination = "overview",
+    historyMode = "push",
+  ) {
+    if (filters.from && filters.to && filters.from > filters.to) {
+      setDateError("End date must be on or after start date.");
+      requestAnimationFrame(() => endDateRef.current?.focus());
+      return;
+    }
+    setDateError("");
     controller.current?.abort();
     const request = new AbortController();
     controller.current = request;
     setPending(true);
     setError("");
-    retryRef.current = { filters, destination };
+    retryRef.current = { filters, destination, historyMode };
     const params = new URLSearchParams();
     for (const key of ["service", "from", "to"])
       if (filters[key]) params.set(key, filters[key]);
@@ -278,6 +334,16 @@ export default function Board({ initial }) {
       setData(next);
       setDraft(next.filters);
       setQuery("");
+      if (historyMode === "push") {
+        const view = new URLSearchParams();
+        for (const key of ["service", "from", "to"]) {
+          if (next.filters[key]) view.set(key, next.filters[key]);
+        }
+        const url = `${window.location.pathname}${view.size ? `?${view}` : ""}`;
+        if (url !== `${window.location.pathname}${window.location.search}`) {
+          window.history.pushState(null, "", url);
+        }
+      }
     } catch (failure) {
       if (failure.name !== "AbortError") {
         setError(
@@ -289,13 +355,33 @@ export default function Board({ initial }) {
       if (!request.signal.aborted) setPending(false);
     }
   }
-  const visible = data.allServices.filter((row) =>
-    row.service.includes(query.trim().toLowerCase()),
-  );
+  function selectRange(days) {
+    const to = data.meta.max;
+    const from = days
+      ? toDate(Math.max(toTime(data.meta.min), toTime(to) - (days - 1) * DAY))
+      : data.meta.min;
+    apply({ ...data.filters, from, to });
+  }
+  const visible = data.allServices
+    .filter((row) => row.service.includes(query.trim().toLowerCase()))
+    .sort(
+      (a, b) =>
+        (b[sort] ?? -Infinity) - (a[sort] ?? -Infinity) ||
+        b.errors - a.errors ||
+        a.service.localeCompare(b.service),
+    );
+  const sortDescription = {
+    change: "Sorted by increase in error rate, then failed requests",
+    errors: "Sorted by failed requests",
+    errorRate: "Sorted by error rate, then failed requests",
+  }[sort];
   const apiParams = new URLSearchParams();
   for (const key of ["service", "from", "to"])
     if (data.filters[key]) apiParams.set(key, data.filters[key]);
   if (query.trim()) apiParams.set("q", query.trim());
+  const unapplied = ["service", "from", "to"].some(
+    (key) => draft[key] !== data.filters[key],
+  );
   const scope = data.filters.service || "All services";
   const coverage = data.summary;
   return (
@@ -332,6 +418,7 @@ export default function Board({ initial }) {
             Service
             <select
               name="service"
+              disabled={pending}
               value={draft.service}
               onChange={(event) =>
                 setDraft({ ...draft, service: event.target.value })
@@ -348,12 +435,14 @@ export default function Board({ initial }) {
             <input
               type="date"
               name="from"
+              disabled={pending}
               min={data.meta.min ?? undefined}
               max={data.meta.max ?? undefined}
               value={draft.from ?? ""}
-              onChange={(event) =>
-                setDraft({ ...draft, from: event.target.value })
-              }
+              onChange={(event) => {
+                setDateError("");
+                setDraft({ ...draft, from: event.target.value });
+              }}
               required={Boolean(data.meta.min)}
             />
           </label>
@@ -362,12 +451,17 @@ export default function Board({ initial }) {
             <input
               type="date"
               name="to"
+              disabled={pending}
+              ref={endDateRef}
+              aria-invalid={Boolean(dateError)}
+              aria-describedby={dateError ? "date-error" : undefined}
               min={data.meta.min ?? undefined}
               max={data.meta.max ?? undefined}
               value={draft.to ?? ""}
-              onChange={(event) =>
-                setDraft({ ...draft, to: event.target.value })
-              }
+              onChange={(event) => {
+                setDateError("");
+                setDraft({ ...draft, to: event.target.value });
+              }}
               required={Boolean(data.meta.max)}
             />
           </label>
@@ -386,6 +480,40 @@ export default function Board({ initial }) {
           >
             Reset filters
           </button>
+          <div className="range-presets" role="group" aria-label="Date presets">
+            <span>Quick ranges</span>
+            <button
+              type="button"
+              disabled={pending || !data.meta.max}
+              onClick={() => selectRange(7)}
+            >
+              Latest 7 days
+            </button>
+            <button
+              type="button"
+              disabled={pending || !data.meta.max}
+              onClick={() => selectRange(14)}
+            >
+              Latest 14 days
+            </button>
+            <button
+              type="button"
+              disabled={pending || !data.meta.max}
+              onClick={() => selectRange(null)}
+            >
+              Full snapshot
+            </button>
+          </div>
+          {dateError ? (
+            <p id="date-error" className="date-error" role="alert">
+              {dateError}
+            </p>
+          ) : null}
+          {unapplied && !pending ? (
+            <p className="unapplied" role="status">
+              Unapplied changes. Select Apply filters to update the results.
+            </p>
+          ) : null}
         </form>
         {error ? (
           <div className="error-box" role="alert" tabIndex={-1} ref={errorBox}>
@@ -394,7 +522,11 @@ export default function Board({ initial }) {
             <button
               type="button"
               onClick={() =>
-                apply(retryRef.current.filters, retryRef.current.destination)
+                apply(
+                  retryRef.current.filters,
+                  retryRef.current.destination,
+                  retryRef.current.historyMode,
+                )
               }
             >
               Retry selection
@@ -453,28 +585,67 @@ export default function Board({ initial }) {
             daily={data.daily}
             service={data.filters.service}
             sectionRef={chartRef}
+            pending={pending}
+            showAll={() => apply({ ...data.filters, service: "" }, "chart")}
           />
           <section
-            className="panel service-panel"
+            className="panel service-panel result-target"
             aria-labelledby="services-title"
+            ref={servicesRef}
+            tabIndex={-1}
           >
             <div className="section-heading">
               <div>
                 <h2 id="services-title">Service breakdown</h2>
-                <p>Sorted by increase in error rate, then failed requests</p>
+                <p>{sortDescription}</p>
               </div>
-              <label className="search">
-                Search services
-                <input
-                  name="q"
-                  type="search"
-                  autoComplete="off"
-                  placeholder="e.g. payments…"
-                  value={query}
-                  onChange={(event) => setQuery(event.target.value)}
-                />
-              </label>
+              <div className="table-tools">
+                <label>
+                  Sort services
+                  <select
+                    name="sort"
+                    value={sort}
+                    onChange={(event) => setSort(event.target.value)}
+                  >
+                    <option value="change">Error-rate increase</option>
+                    <option value="errors">Failed requests</option>
+                    <option value="errorRate">Error rate</option>
+                  </select>
+                </label>
+                <label className="search">
+                  Search services
+                  <input
+                    name="q"
+                    type="search"
+                    autoComplete="off"
+                    placeholder={
+                      data.filters.service
+                        ? `Search within ${data.filters.service}…`
+                        : "e.g. payments…"
+                    }
+                    value={query}
+                    onChange={(event) => setQuery(event.target.value)}
+                  />
+                </label>
+              </div>
             </div>
+            {data.filters.service ? (
+              <div className="table-scope">
+                <span>Showing {data.filters.service}</span>
+                <button
+                  type="button"
+                  disabled={pending}
+                  onClick={() =>
+                    apply({ ...data.filters, service: "" }, "services")
+                  }
+                >
+                  All services
+                </button>
+              </div>
+            ) : null}
+            <p className="mobile-table-hint">
+              Scroll sideways for change, requests, and readings.
+            </p>
             <div
               className="table-scroll"
               tabIndex={0}
@@ -489,13 +660,13 @@ export default function Board({ initial }) {
                 <thead>
                   <tr>
                     <th scope="col">Service</th>
-                    <th scope="col">Requests</th>
                     <th scope="col">Errors</th>
                     <th scope="col">Error rate</th>
                     <th scope="col">
                       Change <abbr title="Percentage points">pp</abbr>
                     </th>
-                    <th scope="col">Coverage</th>
+                    <th scope="col">Requests</th>
+                    <th scope="col">Readings</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -518,9 +689,6 @@ export default function Board({ initial }) {
                         </button>
                       </th>
                       <td>
-                        {row.observed ? number(row.requests) : "Unavailable"}
-                      </td>
-                      <td>
                         {row.observed ? number(row.errors) : "Unavailable"}
                       </td>
                       <td className="rate-value">{percent(row.errorRate)}</td>
@@ -537,9 +705,15 @@ export default function Board({ initial }) {
                           <small className="comparison-reason">
                             {row.baseline.complete && row.complete
                               ? "Needs traffic in both periods"
-                              : `Coverage ${row.observed}/${row.expected}, prior ${row.baseline.observed}/${row.baseline.expected}`}
+                              : data.comparison.historyDays <
+                                  data.comparison.days
+                                ? "Earlier history not supplied"
+                                : `Readings now ${row.observed}/${row.expected}, previous ${row.baseline.observed}/${row.baseline.expected}`}
                           </small>
                         ) : null}
+                      </td>
+                      <td>
+                        {row.observed ? number(row.requests) : "Unavailable"}
                       </td>
                       <td>
                         <span
@@ -558,7 +732,9 @@ export default function Board({ initial }) {
             {!visible.length ? (
               <p className="empty" role="status">
                 {data.meta.services.length
-                  ? "No services match your search. Try a different name."
+                  ? data.filters.service
+                    ? `No match within ${data.filters.service}. Select All services to search across services.`
+                    : "No services match your search. Try a different name."
                   : "No usable services found. Check the source file."}
               </p>
             ) : null}
@@ -566,7 +742,9 @@ export default function Board({ initial }) {
               Change compares {dateLabel(data.filters.from)}–
               {dateLabel(data.filters.to)} with{" "}
               {dateLabel(data.comparison.from)}–{dateLabel(data.comparison.to)}.
-              Incomplete or zero-traffic comparisons are unavailable.
+              Change is in percentage points. Readings show usable / expected
+              daily service-region observations. Incomplete or zero-traffic
+              comparisons are unavailable.
             </p>
           </section>
           <DataNotes data={data} />

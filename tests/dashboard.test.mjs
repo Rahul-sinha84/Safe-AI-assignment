@@ -110,3 +110,35 @@ test("HTTP handler returns real JSON, 400 for invalid filters, and 503 for faile
   );
   assert.equal(unavailable.status, 503);
 });
+
+test("missing history is counted separately from gaps inside the snapshot", () => {
+  const result = dashboard(
+    supplied,
+    params({ from: "2026-10-01", to: "2026-10-30" }),
+  );
+  assert.equal(result.comparison.historyDays, 0);
+  assert.equal(
+    result.allServices.flatMap((row) => row.baselineMissing).length,
+    0,
+  );
+  assert.equal(result.allServices.flatMap((row) => row.missing).length, 2);
+  const partial = dashboard(
+    supplied,
+    params({ from: "2026-10-10", to: "2026-10-20" }),
+  );
+  assert.equal(partial.comparison.days, 11);
+  assert.equal(partial.comparison.historyDays, 9);
+  assert.equal(partial.findingStatus, "unavailable");
+});
+
+test("a reversed date range has an actionable API error", async () => {
+  const response = await dashboardResponse(
+    new Request("http://localhost/api/dashboard?from=2026-10-30&to=2026-10-01"),
+    async () => supplied,
+  );
+  assert.equal(response.status, 400);
+  assert.equal(
+    (await response.json()).error,
+    "End date must be on or after start date.",
+  );
+});
