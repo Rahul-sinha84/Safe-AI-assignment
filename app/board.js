@@ -10,8 +10,18 @@ import {
   changeLabel,
 } from "../lib/format.mjs";
 
-function DailyChart({ daily }) {
+function scrollToResult(element, block = "start") {
+  element?.scrollIntoView({
+    behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches
+      ? "instant"
+      : "smooth",
+    block,
+  });
+}
+
+function DailyChart({ daily, service, sectionRef }) {
   const [active, setActive] = useState(null);
+  const readingRef = useRef(null);
   const selected = daily.find((day) => day.date === active) ?? daily.at(-1);
   const ceiling =
     Math.max(
@@ -19,11 +29,18 @@ function DailyChart({ daily }) {
       ...daily.filter((day) => day.complete).map((day) => day.errorRate ?? 0),
     ) * 1.15;
   return (
-    <section className="panel trend" aria-labelledby="trend-title">
+    <section
+      className="panel trend result-target"
+      aria-labelledby="trend-title"
+      ref={sectionRef}
+      tabIndex={-1}
+    >
       <div className="section-heading">
         <div>
           <h2 id="trend-title">Daily error rate</h2>
-          <p>Failed requests as a share of traffic</p>
+          <p>
+            {service || "All services"} · Failed requests as a share of traffic
+          </p>
         </div>
         <span className="legend">
           <i aria-hidden="true" /> Error rate
@@ -55,7 +72,10 @@ function DailyChart({ daily }) {
                       aria-label={`${fullDate(day.date)}, ${percent(day.errorRate)}, ${number(day.errors)} errors of ${number(day.requests)} requests, ${day.observed} of ${day.expected} observations`}
                       onMouseEnter={() => setActive(day.date)}
                       onFocus={() => setActive(day.date)}
-                      onClick={() => setActive(day.date)}
+                      onClick={() => {
+                        setActive(day.date);
+                        scrollToResult(readingRef.current, "nearest");
+                      }}
                     >
                       {day.complete && day.errorRate !== null ? (
                         <span
@@ -83,7 +103,7 @@ function DailyChart({ daily }) {
               </div>
             </div>
           </div>
-          <div className="chart-reading" aria-live="polite">
+          <div className="chart-reading" aria-live="polite" ref={readingRef}>
             <b>{fullDate(selected.date)}</b>
             <span>{percent(selected.errorRate)} error rate</span>
             <span>
@@ -213,14 +233,34 @@ export default function Board({ initial }) {
   const [error, setError] = useState("");
   const controller = useRef(null);
   const errorBox = useRef(null);
+  const overviewRef = useRef(null);
+  const chartRef = useRef(null);
+  const destinationRef = useRef(null);
+  const retryRef = useRef({
+    filters: initial.filters,
+    destination: "overview",
+  });
   useEffect(() => () => controller.current?.abort(), []);
 
-  async function apply(filters) {
+  // Wait for React to commit the new results before moving focus and scrolling.
+  useEffect(() => {
+    if (!destinationRef.current) return;
+    const target =
+      destinationRef.current === "chart"
+        ? chartRef.current
+        : overviewRef.current;
+    destinationRef.current = null;
+    target?.focus({ preventScroll: true });
+    scrollToResult(target);
+  }, [data]);
+
+  async function apply(filters, destination = "overview") {
     controller.current?.abort();
     const request = new AbortController();
     controller.current = request;
     setPending(true);
     setError("");
+    retryRef.current = { filters, destination };
     const params = new URLSearchParams();
     for (const key of ["service", "from", "to"])
       if (filters[key]) params.set(key, filters[key]);
@@ -234,6 +274,7 @@ export default function Board({ initial }) {
           next.error || "Could not update the dashboard. Retry the selection.",
         );
       if (request.signal.aborted) return;
+      destinationRef.current = destination;
       setData(next);
       setDraft(next.filters);
       setQuery("");
@@ -350,12 +391,22 @@ export default function Board({ initial }) {
           <div className="error-box" role="alert" tabIndex={-1} ref={errorBox}>
             <b>Could not update this view</b>
             <p>{error}</p>
-            <button type="button" onClick={() => apply(draft)}>
+            <button
+              type="button"
+              onClick={() =>
+                apply(retryRef.current.filters, retryRef.current.destination)
+              }
+            >
               Retry selection
             </button>
           </div>
         ) : null}
-        <div className="view-status" role="status">
+        <div
+          className="view-status result-target"
+          role="status"
+          ref={overviewRef}
+          tabIndex={-1}
+        >
           {pending
             ? "Loading the selected view…"
             : `${scope} · ${dateLabel(data.filters.from)} – ${dateLabel(data.filters.to)}`}
@@ -379,7 +430,7 @@ export default function Board({ initial }) {
           <Finding
             data={data}
             pending={pending}
-            inspect={(service) => apply({ ...data.filters, service })}
+            inspect={(service) => apply({ ...data.filters, service }, "chart")}
           />
           <section className="metrics" aria-label="Selected period metrics">
             <article>
@@ -398,7 +449,11 @@ export default function Board({ initial }) {
               <p>Total errors ÷ total requests</p>
             </article>
           </section>
-          <DailyChart daily={data.daily} />
+          <DailyChart
+            daily={data.daily}
+            service={data.filters.service}
+            sectionRef={chartRef}
+          />
           <section
             className="panel service-panel"
             aria-labelledby="services-title"
@@ -452,7 +507,10 @@ export default function Board({ initial }) {
                           disabled={pending}
                           type="button"
                           onClick={() =>
-                            apply({ ...data.filters, service: row.service })
+                            apply(
+                              { ...data.filters, service: row.service },
+                              "chart",
+                            )
                           }
                         >
                           {row.service}

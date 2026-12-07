@@ -28,6 +28,8 @@ npm run serve
 4. Reset. Search for `PAY` in **Search services**. The table narrows while fleet totals keep their scope. Select a service in the table to focus the whole dashboard.
 5. Select the full month. The app explains that it lacks the prior month needed for a complete comparison.
 
+After successful updates, Apply and Reset move to the refreshed overview. Inspect and service-table selections move to the selected service’s daily chart. Selecting a chart day brings its exact counts into view. Navigation respects reduced-motion preferences, and failed requests retain their intended destination when retried.
+
 ![Morning overview](docs/dashboard-desktop.png)
 
 ## What the numbers mean
@@ -94,6 +96,8 @@ python3 -m venv /tmp/service-browser
 ```
 
 Set `BASE_URL` to target a different running server. Unit/API tests and browser checks passed during development. The production build and the same browser journey were also checked.
+
+Run `tests/navigation.py` with the same Python environment to verify scroll destinations, keyboard focus, reduced motion, and retry behavior on desktop and mobile.
 
 ## Coding agent use
 
