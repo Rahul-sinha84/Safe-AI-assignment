@@ -2,6 +2,8 @@
 
 A morning dashboard for reviewing a daily service-usage snapshot. It highlights the strongest eligible increase in error rate and lets an operations lead inspect its daily evidence.
 
+[Open the live dashboard](https://safe-ai-assignment-ten.vercel.app/)
+
 ## Run
 
 Requires Node.js 22.12 or later and npm.
